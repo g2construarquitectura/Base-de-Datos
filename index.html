@@ -1157,57 +1157,65 @@
             min-width: 1700px !important;
         }
 
-        /* TABLA DE INVENTARIO */
-        /* Fijar los títulos de la tabla de inventario */
-        #tabla-inventario thead th {
-            position: sticky !important;
-            top: 0 !important;
-            z-index: 10 !important;
-            background-color: #0b2a4a !important; /* Color azul oscuro para que no se transparente */
-            color: white !important;
-        }
+/* TABLA DE INVENTARIO */
+#tabla-inventario {
+    width: 100% !important;
+    table-layout: auto !important; /* Permite que se ajuste solo */
+    border-collapse: collapse !important;
+}
 
-        /* Forzar la alineación de la tabla de inventario */
-        /* SOLUCIÓN DEFINITIVA PARA LA TABLA DE INVENTARIO */
-        #tabla-inventario {
-            width: 100% !important;
-            min-width: 1300px !important; /* Ancho suficiente para que quepan todas */
-            table-layout: fixed !important;
-            border-collapse: collapse !important;
-        }
+#tabla-inventario thead {
+    display: table-header-group !important;
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 10 !important;
+}
 
-        /* Forzar a que la fila de títulos sea horizontal */
-        #tabla-inventario thead {
-            display: table-header-group !important; /* Asegura que se comporte como tabla */
-        }
+#tabla-inventario thead tr {
+    display: table-row !important; /* 👈 ESTO EVITA QUE SE APILEN EN VERTICAL */
+}
 
-        #tabla-inventario thead tr {
-            display: table-row !important; /* 👈 ESTO EVITA QUE SE APILEN EN VERTICAL */
-        }
+#tabla-inventario th {
+    display: table-cell !important; /* 👈 OBLIGA A QUE SEAN HORIZONTALES */
+    background-color: #0b2a4a !important;
+    color: white !important;
+    padding: 0.5rem 0.3rem !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+    border: 1px solid #1e4a6f !important;
+    font-size: 10px !important;
+    white-space: nowrap !important;
+}
 
-        #tabla-inventario th {
-            display: table-cell !important; /* 👈 OBLIGA A CADA TÍTULO A SER UNA CELDA HORIZONTAL */
-            white-space: nowrap !important;
-            padding: 0.6rem 0.5rem !important;
-            text-align: center !important;
-            vertical-align: middle !important;
-            background-color: #0b2a4a !important;
-            color: white !important;
-            border: 1px solid #1e4a6f !important;
-        }
+#tabla-inventario td {
+    display: table-cell !important;
+    text-align: center !important;
+    padding: 0.4rem 0.3rem !important;
+    border: 1px solid #eef2f7 !important;
+    font-size: 9px !important;
+    white-space: nowrap !important;
+    text-transform: uppercase;
+}
 
-        /* Alinear los datos en el cuerpo */
-        #tabla-inventario td {
-            display: table-cell !important;
-            text-align: center !important;
-            padding: 0.4rem !important;
-            vertical-align: middle !important;
-            border: 1px solid #eef2f7 !important;
-        }
+#tabla-inventario tbody tr:hover td {
+    background-color: #f1f5f9 !important;
+}
 
-        #panel-filtro-inventario {
-            z-index: 9999;
-        }
+/* Para los celulares */
+@media (max-width: 900px) {
+    #tabla-inventario th, #tabla-inventario td {
+        font-size: 7px !important;
+        padding: 0.2rem 0.1rem !important;
+    }
+    #tabla-inventario th:nth-child(6), #tabla-inventario td:nth-child(6),
+    #tabla-inventario th:nth-child(7), #tabla-inventario td:nth-child(7) {
+        display: none; /* Ocultar Especificación y Marca en móviles para que quepa */
+    }
+}
+
+#panel-filtro-inventario {
+    z-index: 9999;
+}
     
   </style>
 </head>
@@ -1617,12 +1625,18 @@
             <button class="btn-add btn-exportar" id="btn-exportar-inventario">
                 <i class="fas fa-file-export"></i> Exportar
             </button>
+            <button id="btn-eliminar-seleccionados-inv" class="btn-delete-selected" style="display: none; margin-bottom: 10px;">
+    <i class="fas fa-trash"></i> Eliminar Seleccionados
+</button>
         </div>
 
         <div class="table-wrapper table-wrapper-extendida">
             <table class="table-generica" id="tabla-inventario">
               <thead>
                   <tr>
+                              <th style="width: 40px; text-align: center;">
+            <input type="checkbox" id="check-todos-inv" title="Seleccionar todos">
+        </th>
                       <th class="th-filter" data-columna="0" style="width: 50px;">N</th>
                       <th class="th-filter" data-columna="1" style="width: 100px;">Código</th>
                       <th class="th-filter" data-columna="2" style="width: 100px;">Fecha</th>
@@ -3140,7 +3154,7 @@ const { data, error } = await supabaseClient.from('proveedores').select('*').ord
       async function cargarInfoDesdeSupabase() {
         try {
           let todosLosDatos = [];
-          let limite = 1000;
+          let limite = 10000;
           let desde = 0;
           let hayMas = true;
 
@@ -7672,22 +7686,58 @@ function cargarMarcasEnFormularioMaterial() {
 // ==========================================
 let inventarioData = [];
 
-// Cargar inventario desde Supabase
 async function cargarInventarioDesdeSupabase() {
     try {
-        // ⚠️ IMPORTANTE: Asegúrate de que estés consultando la tabla 'inventario'
         const { data, error } = await supabaseClient
             .from('inventario')
             .select('*')
-            .order('id', { ascending: true }); // Opcional: para que salgan en orden
+            .order('id', { ascending: true });
 
         if (error) throw error;
 
-        // Asignamos los datos a tu variable global
-        inventarioData = data || []; 
-        
-        // Llamamos a la función que dibuja la tabla
-        renderizarTablaInventario(); 
+        // AQUÍ DIBUJAMOS LA TABLA DIRECTAMENTE (Sin llamar a funciones externas)
+        const tbody = document.getElementById('tbody-inventario'); // Asegúrate de que este ID sea el correcto en tu HTML
+        if (!tbody) return;
+
+        tbody.innerHTML = ''; 
+
+        if (data && data.length > 0) {
+            data.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                        <td style="text-align: center;">
+            <input type="checkbox" class="check-inv-item" value="${item.id}" onchange="actualizarBotonEliminarInv()">
+        </td>
+                    <td>${index + 1}</td>
+                    <td>${item.codigo || ''}</td>
+                    <td>${item.fecha || ''}</td>
+                    <td>${item.categoria || ''}</td>
+                    <td>${item.nombre || ''}</td>
+                    <td>${item.especificacion || ''}</td>
+                    <td>${item.marca || ''}</td>
+                    <td>${item.unidad || ''}</td>
+                    <td>${item.cantidad || 0}</td>
+                    <td>${item.ubicacion || ''}</td>
+                    <td>${item.verificacion || ''}</td>
+                    <td>
+                        <button class="action-btn edit" onclick="editarInventario('${item.id}')">
+                            <i class="fas fa-pen"></i>
+                        </button>
+                                <!-- BOTÓN ELIMINAR NUEVO -->
+<button class="action-btn delete btn-borrar-inv" data-id="${item.id}">
+    <i class="fas fa-trash"></i>
+</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } else {
+            tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;">No hay datos en el inventario</td></tr>';
+        }
+
+        // Actualizar el contador
+        const countBadge = document.getElementById('count-inventario');
+        if (countBadge) countBadge.textContent = data.length;
 
     } catch (error) {
         console.error("Error al cargar inventario:", error);
@@ -7704,6 +7754,9 @@ function renderInventario() {
     inventarioData.forEach((item, index) => {
         const tr = document.createElement('tr');
             tr.innerHTML = `
+                    <td style="text-align: center;">
+            <input type="checkbox" class="check-inv-item" value="${item.id}" onchange="actualizarBotonEliminarInv()">
+        </td>
                 <td><strong>${index + 1}</strong></td> 
                 <td>${item.codigo || ''}</td>
                 <td>${item.fecha || ''}</td>
@@ -7719,7 +7772,9 @@ function renderInventario() {
 <button class="action-btn edit" onclick="editarInventario('${item.id}')">
                         <i class="fas fa-pen"></i>
                     </button>
-                    <button class="action-btn delete" onclick="eliminarInventario(${index})"><i class="fas fa-trash"></i></button>
+                    <button class="action-btn delete" onclick="eliminarInventario('${item.id}')">
+            <i class="fas fa-trash"></i>
+        </button>
                 </td>
             `;
         tbody.appendChild(tr);
@@ -7734,74 +7789,69 @@ function renderInventario() {
 
 // Función para extraer Categorías (Col 3) y Unidades (Col 6) de la tabla de Información
 function cargarOpcionesDesdeInformacion() {
-    // Retraso de 100ms para asegurar que la tabla ya se dibujó
-    setTimeout(() => {
-        const selectCategoria = document.getElementById('inv-categoria');
-        const selectUnidad = document.getElementById('inv-unidad');
-        const selectMarca = document.getElementById('inv-marca');
+    const selectCategoria = document.getElementById('inv-categoria');
+    const selectUnidad = document.getElementById('inv-unidad');
+    const selectMarca = document.getElementById('inv-marca');
 
-        if (!selectCategoria || !selectUnidad || !selectMarca) {
-            console.error("❌ ERROR: No se encontraron los <select> en el HTML del modal. Revisa los IDs (inv-categoria, inv-unidad, inv-marca).");
-            return;
-        }
+    if (!selectCategoria || !selectUnidad || !selectMarca) return;
 
-        // Opciones base
+    // Solo llenamos si están vacíos (o solo tienen la opción por defecto)
+    if (selectCategoria.options.length <= 1) {
         const opcionCatBase = '<option value="">SELECCIONAR CATEGORÍA...</option>';
-        const opcionUndBase = '<option value="">SELECCIONE...</option>';
-        const opcionMarBase = '<option value="">SELECCIONAR MARCA...</option>';
-
-        // Buscamos las filas en la tabla de información (probamos varios selectores por si acaso)
-        let filasInfo = document.querySelectorAll('#tabla-informacion tbody tr');
-        if (filasInfo.length === 0) filasInfo = document.querySelectorAll('#tabla-info tbody tr');
-        if (filasInfo.length === 0) filasInfo = document.querySelectorAll('#tbody-info tr');
-        
-        console.log("🔍 Filas encontradas en Información:", filasInfo.length);
-
+        let filasInfo = document.querySelectorAll('#tabla-informacion tbody tr, #tabla-info tbody tr, #tbody-info tr');
         const categoriasUnicas = new Set();
-        const unidadesUnicas = new Set();
-        const marcasUnicas = new Set();
-
+        
         filasInfo.forEach(fila => {
-            // Usamos selectores más flexibles para que atrape el input sin importar cómo se llame exactamente
             const inputCat = fila.querySelector('input[data-col-info*="categ"], input[data-field*="categ"]');
-            const inputUnd = fila.querySelector('input[data-col-info*="unid"], input[data-field*="unid"]');
-            const inputMar = fila.querySelector('input[data-col-info*="marc"], input[data-field*="marc"]');
-
-
             if (inputCat) {
                 let val = inputCat.value.trim().toUpperCase();
                 if (val && val !== 'CATEGORÍA' && val !== 'N/A') categoriasUnicas.add(val);
             }
+        });
+        
+        selectCategoria.innerHTML = opcionCatBase;
+        Array.from(categoriasUnicas).sort().forEach(cat => {
+            selectCategoria.innerHTML += `<option value="${cat}">${cat}</option>`;
+        });
+    }
+
+    if (selectUnidad.options.length <= 1) {
+        const opcionUndBase = '<option value="">SELECCIONE...</option>';
+        let filasInfo = document.querySelectorAll('#tabla-informacion tbody tr, #tabla-info tbody tr, #tbody-info tr');
+        const unidadesUnicas = new Set();
+        
+        filasInfo.forEach(fila => {
+            const inputUnd = fila.querySelector('input[data-col-info*="unid"], input[data-field*="unid"]');
             if (inputUnd) {
                 let val = inputUnd.value.trim().toUpperCase();
                 if (val && val !== 'UNIDAD' && val !== 'N/A') unidadesUnicas.add(val);
             }
+        });
+        
+        selectUnidad.innerHTML = opcionUndBase;
+        Array.from(unidadesUnicas).sort().forEach(und => {
+            selectUnidad.innerHTML += `<option value="${und}">${und}</option>`;
+        });
+    }
+
+    if (selectMarca.options.length <= 1) {
+        const opcionMarBase = '<option value="">SELECCIONAR MARCA...</option>';
+        let filasInfo = document.querySelectorAll('#tabla-informacion tbody tr, #tabla-info tbody tr, #tbody-info tr');
+        const marcasUnicas = new Set();
+        
+        filasInfo.forEach(fila => {
+            const inputMar = fila.querySelector('input[data-col-info*="marc"], input[data-field*="marc"]');
             if (inputMar) {
                 let val = inputMar.value.trim().toUpperCase();
                 if (val && val !== 'MARCA' && val !== 'N/A') marcasUnicas.add(val);
             }
         });
-
-        // Limpiamos y llenamos los selects
-        selectCategoria.innerHTML = opcionCatBase;
-        selectUnidad.innerHTML = opcionUndBase;
+        
         selectMarca.innerHTML = opcionMarBase;
-
-        Array.from(categoriasUnicas).sort().forEach(cat => {
-            selectCategoria.innerHTML += `<option value="${cat}">${cat}</option>`;
-        });
-
-        Array.from(unidadesUnicas).sort().forEach(und => {
-            selectUnidad.innerHTML += `<option value="${und}">${und}</option>`;
-        });
-
         Array.from(marcasUnicas).sort().forEach(mar => {
             selectMarca.innerHTML += `<option value="${mar}">${mar}</option>`;
         });
-
-        console.log("✅ Opciones cargadas. Categorías:", categoriasUnicas.size, "| Unidades:", unidadesUnicas.size, "| Marcas:", marcasUnicas.size);
-
-    }, 100); // Cierre del setTimeout
+    }
 }
 
 // Abrir modal
@@ -7843,32 +7893,54 @@ function abrirModalInventario(item = null) {
 
 // Editar
 function editarInventario(id) {
-    // 1. Buscamos el ítem usando el ID único de Supabase
     const item = inventarioData.find(i => i.id == id);
     if (!item) {
-        console.error("No se encontró el ítem con ID:", id);
+        alert("No se encontró el ítem. Recarga la página.");
         return;
     }
 
-    // 2. Abrimos el modal de inventario
-    const modal = document.getElementById('modal-inventario');
-    document.getElementById('modal-inventario-titulo').textContent = 'Editar Ítem de Inventario';
-    
-    // 3. Llenamos el formulario (Asegúrate de que los IDs coincidan con tu HTML)
-    document.getElementById('inv-id').value = item.id !== null ? item.id : '';
+    // 1. Primero cargamos las opciones de la tabla Información
+    if (typeof cargarOpcionesDesdeInformacion === 'function') {
+        cargarOpcionesDesdeInformacion();
+    }
+
+    // 2. Llenamos los campos de texto normales
+    document.getElementById('inv-id').value = item.id || '';
     document.getElementById('inv-codigo').value = item.codigo || '';
     document.getElementById('inv-fecha').value = item.fecha || '';
-    document.getElementById('inv-categoria').value = item.categoria || '';
     document.getElementById('inv-nombre').value = item.nombre || '';
     document.getElementById('inv-especificacion').value = item.especificacion || '';
-    document.getElementById('inv-marca').value = item.marca || '';
-    document.getElementById('inv-unidad').value = item.unidad || '';
     document.getElementById('inv-cantidad').value = item.cantidad || '';
     document.getElementById('inv-ubicacion').value = item.ubicacion || '';
-    document.getElementById('inv-verificacion').value = item.verificacion || 'PENDIENTE';
+
+    // 3. Llenamos los <select> (Categoría, Marca, Unidad, Verificación)
+    const setSelect = (selectId, valor) => {
+        const select = document.getElementById(selectId);
+        if (!select) return;
+        
+        let valorFinal = (valor && valor !== 'null') ? valor.toUpperCase() : '';
+        
+        // Si el valor existe, lo seleccionamos. Si NO existe, lo agregamos a la lista para que se vea.
+        if (valorFinal !== '') {
+            let option = Array.from(select.options).find(opt => opt.value.toUpperCase() === valorFinal);
+            if (!option) {
+                const newOption = new Option(valorFinal, valorFinal, true, true);
+                select.add(newOption);
+            }
+            select.value = valorFinal;
+        } else {
+            select.value = '';
+        }
+    };
+
+    setSelect('inv-categoria', item.categoria);
+    setSelect('inv-marca', item.marca);
+    setSelect('inv-unidad', item.unidad);
+    setSelect('inv-verificacion', item.verificacion);
 
     // 4. Mostramos el modal
-    modal.classList.add('visible');
+    document.getElementById('modal-inventario-titulo').textContent = 'Editar Ítem de Inventario';
+    document.getElementById('modal-inventario').classList.add('visible');
 }
 
 // Eliminar
@@ -7889,6 +7961,14 @@ document.addEventListener('DOMContentLoaded', () => {
         btnAddInv.onclick = function() {
             document.getElementById('form-inventario').reset();
             document.getElementById('inv-id').value = ''; 
+
+                // 👇 CONFIGURAR LA 'X' PARA CERRAR EL MODAL 👇
+    const modalCloseInv = document.getElementById('modal-inventario-close');
+    if (modalCloseInv) {
+        modalCloseInv.onclick = function() {
+            document.getElementById('modal-inventario').classList.remove('visible');
+        };
+    }
             
             // 👇 ESTO PONE LA FECHA DE HOY AUTOMÁTICAMENTE 👇
             const hoy = new Date();
@@ -7964,11 +8044,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
             } catch (error) {
                 console.error("Error al guardar:", error);
-                alert("❌ Error al guardar: " + error.message);
+                
+                // Si el error es por código duplicado (409 o 23505)
+                if (error.code === '23505' || error.status === 409) {
+                    if (typeof showToast === 'function') {
+                        showToast('⚠️ Ese Código ya existe. Usa uno diferente.', true);
+                    } else {
+                        alert("⚠️ Ese Código ya existe. Usa uno diferente.");
+                    }
+                } else {
+                    if (typeof showToast === 'function') {
+                        showToast('❌ Error: ' + error.message, true);
+                    } else {
+                        alert("❌ Error: " + error.message);
+                    }
+                }
+            } finally {
+                // IMPORTANTE: Volver a activar el botón para que no se quede bloqueado
+                btnGuardarInv.disabled = false;
+                btnGuardarInv.innerHTML = '<i class="fas fa-save"></i> GUARDAR ÍTEM';
             }
-        };
-    }
-    cargarInventario();
+        }; // <-- Aquí cierra el btnGuardarInv.onclick
+    } // <-- Aquí cierra el if (btnGuardarInv)
+    cargarInventarioDesdeSupabase();
 });
 
 // Variables para el filtro
@@ -8128,15 +8226,157 @@ function aplicarFiltroInventario() {
 }
 
 // ==========================================
-// GUARDADO DE INVENTARIO (ESTILO MATERIALES)
+// SISTEMA DE INVENTARIO (VERSIÓN CORREGIDA)
 // ==========================================
-document.getElementById('form-inventario').addEventListener('submit', async (e) => {
-    e.preventDefault(); 
+
+// 1. CARGAR DATOS DESDE SUPABASE
+async function cargarInventarioDesdeSupabase() {
+    const tbody = document.getElementById('tbody-inventario');
+    if (!tbody) return;
+
+    try {
+        const { data, error } = await supabaseClient
+            .from('inventario')
+            .select('*')
+            .order('codigo', { ascending: true }); // Ordenar por código o fecha
+
+        if (error) throw error;
+
+        inventarioData = data || [];
+        renderInventario();
+    } catch (error) {
+        console.error("Error cargando inventario:", error);
+        tbody.innerHTML = `<tr><td colspan="13" style="text-align:center; padding:1rem;">Error al cargar datos. Revisa tu conexión.</td></tr>`;
+    }
+}
+
+// 2. RENDERIZAR TABLA (Con consecutivo 1..N real)
+function renderInventario() {
+    const tbody = document.getElementById('tbody-inventario');
+    if (!tbody) return;
+
+    tbody.innerHTML = '';
+
+    // Si hay un filtro activo, aplicamos la vista filtrada
+    let datosMostrar = inventarioData;
+    if (filtroInventarioActivo.columna !== null && filtroInventarioActivo.valor) {
+        datosMostrar = inventarioData.filter(item => {
+            const colMap = ['N', 'codigo', 'fecha', 'categoria', 'nombre', 'especificacion', 'marca', 'unidad', 'cantidad', 'ubicacion', 'verificacion'];
+            const colName = colMap[filtroInventarioActivo.columna];
+            if (!colName) return true;
+            const val = String(item[colName] || '').toUpperCase();
+            return val === filtroInventarioActivo.valor;
+        });
+    }
+
+    // Reconstruimos los índices visuales (1..N) sin importar cuántos se hayan borrado
+    datosMostrar.forEach((item, index) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td style="text-align: center;">
+                <input type="checkbox" class="check-inv-item" value="${item.id}" onchange="actualizarBotonEliminarInv()">
+            </td>
+            <td><strong>${index + 1}</strong></td> 
+            <td>${item.codigo || ''}</td>
+            <td>${item.fecha || ''}</td>
+            <td>${item.categoria || ''}</td>
+            <td>${item.nombre || ''}</td>
+            <td>${item.especificacion || ''}</td>
+            <td>${item.marca || ''}</td>
+            <td>${item.unidad || ''}</td>
+            <td>${item.cantidad || ''}</td>
+            <td>${item.ubicacion || ''}</td>
+            <td>${item.verificacion || ''}</td>
+            <td>
+                <button class="btn-action-mini btn-edit-mini" onclick="editarInventario('${item.id}')" title="Editar">
+                    <i class="fas fa-pen"></i>
+                </button>
+                <button class="btn-action-mini btn-delete-mini" onclick="eliminarInventario('${item.id}')" title="Eliminar">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+
+    const count = document.getElementById('count-inventario');
+    if (count) count.textContent = datosMostrar.length;
+
+    // Actualizamos el checkbox de "Seleccionar todos"
+    const checkTodos = document.getElementById('check-todos-inv');
+    if (checkTodos) checkTodos.checked = false;
     
+    actualizarBotonEliminarInv();
+}
+
+// 3. ABRIR MODAL PARA EDITAR (Carga los datos exactos)
+function editarInventario(id) {
+    const item = inventarioData.find(i => i.id == id);
+    if (!item) return;
+
+    // Rellenamos los campos
+    document.getElementById('inv-id').value = item.id || '';
+    document.getElementById('inv-codigo').value = item.codigo || '';
+    document.getElementById('inv-fecha').value = item.fecha || '';
+    document.getElementById('inv-categoria').value = item.categoria || '';
+    document.getElementById('inv-nombre').value = item.nombre || '';
+    document.getElementById('inv-especificacion').value = item.especificacion || '';
+    document.getElementById('inv-marca').value = item.marca || '';
+    document.getElementById('inv-unidad').value = item.unidad || '';
+    document.getElementById('inv-cantidad').value = item.cantidad || '';
+    document.getElementById('inv-ubicacion').value = item.ubicacion || '';
+    document.getElementById('inv-verificacion').value = item.verificacion || '';
+
+    // Cambiamos el título y mostramos
+    document.getElementById('modal-inventario-titulo').textContent = 'Editar Ítem de Inventario';
+    document.getElementById('modal-inventario').classList.add('visible');
+    
+    if (typeof cargarOpcionesDesdeInformacion === 'function') {
+        cargarOpcionesDesdeInformacion();
+    }
+}
+
+// 4. ELIMINAR INDIVIDUAL (Desde la tabla)
+async function eliminarInventario(id) {
+    if (!confirm('¿Estás seguro de eliminar este ítem del inventario?')) return;
+
+    try {
+        const { error } = await supabaseClient.from('inventario').delete().eq('id', id);
+        if (error) throw error;
+
+        if (typeof showToast === 'function') showToast('Ítem eliminado correctamente');
+        await cargarInventarioDesdeSupabase(); // Recargar tabla
+
+    } catch (error) {
+        console.error("Error al eliminar:", error);
+        alert("Error al eliminar: " + error.message);
+    }
+}
+
+// 5. GUARDAR (Crear o Editar) - ÚNICA FUNCIÓN
+async function guardarItemInventario() {
+    if (typeof supabaseClient === 'undefined') {
+        alert("Error: Supabase no está conectado.");
+        return;
+    }
+
     const idExistente = document.getElementById('inv-id').value;
-    
+    const codigoInput = document.getElementById('inv-codigo').value.trim().toUpperCase();
+
+    if (!codigoInput) {
+        alert("El Código es obligatorio.");
+        return;
+    }
+
+    // VALIDACIÓN: Código único
+    const existeCodigo = inventarioData.find(i => i.codigo === codigoInput && i.id != idExistente);
+    if (existeCodigo) {
+        alert("⚠️ Ese Código ya existe. Usa uno diferente.");
+        return;
+    }
+
     const datos = {
-        codigo: document.getElementById('inv-codigo').value.trim().toUpperCase(),
+        codigo: codigoInput,
         fecha: document.getElementById('inv-fecha').value || null,
         categoria: document.getElementById('inv-categoria').value.trim().toUpperCase(),
         nombre: document.getElementById('inv-nombre').value.trim().toUpperCase(),
@@ -8148,197 +8388,249 @@ document.getElementById('form-inventario').addEventListener('submit', async (e) 
         verificacion: document.getElementById('inv-verificacion').value
     };
 
+    const btnGuardar = document.getElementById('btn-guardar-inventario');
+    const textoOriginal = btnGuardar.innerHTML;
+    btnGuardar.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+    btnGuardar.disabled = true;
+
     try {
         let respuesta;
-        
-        // Usamos tu constante TABLA_INVENTARIO que ya está definida
         if (idExistente && idExistente.trim() !== '') {
-            respuesta = await supabaseClient.from(TABLA_INVENTARIO).update(datos).eq('id', idExistente);
+            // ACTUALIZAR
+            respuesta = await supabaseClient.from('inventario').update(datos).eq('id', idExistente);
         } else {
-            respuesta = await supabaseClient.from(TABLA_INVENTARIO).insert([datos]);
+            // INSERTAR
+            respuesta = await supabaseClient.from('inventario').insert([datos]);
         }
 
-        if (respuesta.error) {
-            alert("Error de Supabase: " + respuesta.error.message);
-            return;
-        }
+        if (respuesta.error) throw respuesta.error;
 
         if (typeof showToast === 'function') showToast('Guardado correctamente');
         
         document.getElementById('modal-inventario').classList.remove('visible');
-        document.getElementById('inv-id').value = ''; 
+        document.getElementById('form-inventario').reset();
+        document.getElementById('inv-id').value = '';
         
-        // Recargar la tabla
-        if (typeof cargarInventarioDesdeSupabase === 'function') {
-            await cargarInventarioDesdeSupabase();
-        } else if (typeof cargarInventario === 'function') {
-            await cargarInventario();
-        }
+        await cargarInventarioDesdeSupabase(); // Recargar tabla
 
     } catch (error) {
-        console.error("ERROR CRÍTICO:", error);
-        alert("Error inesperado: " + error.message);
-    }
-});
-
-async function guardarInventarioSupabase() {
-    // 1. Verificamos que Supabase esté listo
-    if (!window.supabaseClient) {
-        alert("❌ ERROR: Supabase no está conectado (supabaseClient es indefinido).");
-        return;
-    }
-
-    // 2. Capturamos el ID (por si estamos editando)
-    const idExistente = document.getElementById('inv-id') ? document.getElementById('inv-id').value : '';
-
-    // 3. Armamos el paquete de datos
-    const datos = {
-        codigo: document.getElementById('inv-codigo').value.trim().toUpperCase(),
-        fecha: document.getElementById('inv-fecha').value || null,
-        categoria: document.getElementById('inv-categoria').value.trim().toUpperCase(),
-        nombre: document.getElementById('inv-nombre').value.trim().toUpperCase(),
-        especificacion: document.getElementById('inv-especificacion').value.trim().toUpperCase(),
-        marca: document.getElementById('inv-marca').value.trim().toUpperCase(),
-        unidad: document.getElementById('inv-unidad').value.trim().toUpperCase(),
-        cantidad: parseFloat(document.getElementById('inv-cantidad').value) || 0,
-        ubicacion: document.getElementById('inv-ubicacion').value.trim().toUpperCase(),
-        verificacion: document.getElementById('inv-verificacion').value
-    };
-
-    // VALIDACIÓN BÁSICA
-    if (!datos.codigo || !datos.nombre) {
-        alert("⚠️ El Código y el Nombre son obligatorios.");
-        return;
-    }
-
-    try {
-        let respuesta;
-
-        // 4. Guardamos en Supabase
-        if (idExistente && idExistente.trim() !== '') {
-                // ACTUALIZAR
-                respuesta = await supabaseClient
-                    .from('inventario') // ⚠️ Asegúrate de que el nombre sea exacto
-                    .update(datos)
-                    .eq('id', idExistente);
-            } else {
-                // INSERTAR NUEVO
-                respuesta = await supabaseClient
-                    .from('inventario') 
-                    .insert([datos]);
-            }
-
-        // 5. Revisamos si hubo error en la base de datos
-        if (respuesta.error) {
-            throw respuesta.error;
-        }
-
-        // 6. ÉXITO
-        alert("✅ ¡Guardado exitosamente en Supabase!");
-        
-        // Cerramos el modal
-        document.getElementById('modal-inventario').classList.remove('visible');
-        
-        // Recargamos la tabla (si la función existe, si no, recargamos la página)
-        if (typeof cargarInventarioDesdeSupabase === 'function') {
-            await cargarInventarioDesdeSupabase();
+        console.error("Error al guardar:", error);
+        if (error.code === '23505') {
+            alert("⚠️ El código ya existe en la base de datos.");
         } else {
-            location.reload();
+            alert("❌ Error: " + error.message);
         }
-
-    } catch (error) {
-        // 7. ERROR (Te dirá exactamente qué rechazó Supabase)
-        console.error(error);
-        alert("❌ ERROR DE SUPABASE:\n" + error.message + "\n\nRevisa que el nombre de la tabla sea correcto y que las columnas coincidan.");
+    } finally {
+        btnGuardar.innerHTML = textoOriginal;
+        btnGuardar.disabled = false;
     }
 }
 
-// ==========================================
-// GUARDADO DE INVENTARIO - VERSIÓN FINAL
-// ==========================================
-window.addEventListener('load', () => {
-    const btnGuardar = document.getElementById('btn-guardar-inventario');
+// 6. ELIMINAR SELECCIONADOS (Masivo)
+async function eliminarSeleccionadosInv() {
+    const checkboxes = document.querySelectorAll('.check-inv-item:checked');
+    if (checkboxes.length === 0) return;
+
+    if (!confirm(`¿Eliminar los ${checkboxes.length} ítems seleccionados?`)) return;
+
+    const ids = Array.from(checkboxes).map(cb => cb.value);
+
+    try {
+        const { error } = await supabaseClient.from('inventario').delete().in('id', ids);
+        if (error) throw error;
+
+        if (typeof showToast === 'function') showToast(`${ids.length} ítems eliminados`);
+        await cargarInventarioDesdeSupabase();
+
+    } catch (error) {
+        console.error("Error al eliminar masivo:", error);
+        alert("Error al eliminar: " + error.message);
+    }
+}
+
+// 7. ACTUALIZAR BOTÓN DE ELIMINAR
+function actualizarBotonEliminarInv() {
+    const checkboxes = document.querySelectorAll('.check-inv-item:checked');
+    const btnEliminar = document.getElementById('btn-eliminar-seleccionados-inv');
+    if (btnEliminar) {
+        if (checkboxes.length > 0) {
+            btnEliminar.style.display = 'inline-flex';
+            btnEliminar.innerHTML = `<i class="fas fa-trash"></i> Eliminar Seleccionados (${checkboxes.length})`;
+        } else {
+            btnEliminar.style.display = 'none';
+        }
+    }
+}
+
+// 8. CONFIGURACIÓN INICIAL (Eventos)
+document.addEventListener('DOMContentLoaded', () => {
+    // Evento para abrir modal Nuevo
+    const btnAddInv = document.getElementById('btn-add-inventario');
+    if (btnAddInv) {
+        btnAddInv.onclick = () => {
+            document.getElementById('form-inventario').reset();
+            document.getElementById('inv-id').value = ''; 
+            const hoy = new Date();
+            hoy.setMinutes(hoy.getMinutes() - hoy.getTimezoneOffset());
+            document.getElementById('inv-fecha').value = hoy.toISOString().split('T')[0];
+            document.getElementById('modal-inventario-titulo').textContent = 'Nuevo Ítem de Inventario';
+            document.getElementById('modal-inventario').classList.add('visible');
+            if (typeof cargarOpcionesDesdeInformacion === 'function') cargarOpcionesDesdeInformacion();
+        };
+    }
+
+    // Evento para cerrar modal (X y botón cancelar)
+    const btnCloseInv = document.getElementById('modal-inventario-close');
+    if (btnCloseInv) {
+        btnCloseInv.onclick = () => document.getElementById('modal-inventario').classList.remove('visible');
+    }
+
+    // Evento para GUARDAR
+    const btnGuardarInv = document.getElementById('btn-guardar-inventario');
+    if (btnGuardarInv) {
+        btnGuardarInv.onclick = (e) => {
+            e.preventDefault();
+            guardarItemInventario();
+        };
+    }
+
+    // Evento para ELIMINAR MASIVO
+    const btnEliminarSel = document.getElementById('btn-eliminar-seleccionados-inv');
+    if (btnEliminarSel) {
+        btnEliminarSel.onclick = eliminarSeleccionadosInv;
+    }
+
+    // Checkbox "Seleccionar todos"
+    const checkTodos = document.getElementById('check-todos-inv');
+    if (checkTodos) {
+        checkTodos.addEventListener('change', (e) => {
+            const checks = document.querySelectorAll('.check-inv-item');
+            checks.forEach(chk => chk.checked = e.target.checked);
+            actualizarBotonEliminarInv();
+        });
+    }
+
+    // Iniciar carga
+    cargarInventarioDesdeSupabase();
+    configurarFiltrosInventario();
+});
+
+// 9. FILTROS (Corregidos)
+function configurarFiltrosInventario() {
+    const tabla = document.getElementById('tabla-inventario');
+    if (!tabla) return;
     
-    if (btnGuardar) {
-        btnGuardar.addEventListener('click', async (e) => {
-            e.preventDefault(); // Evita que la página se recargue
-            
-            console.log("Clic en guardar detectado"); // Esto debe salir en la consola F12
-            
-            const idExistente = document.getElementById('inv-id').value;
-            
-            // Recopilamos los datos
-            const datos = {
-                codigo: document.getElementById('inv-codigo').value.trim().toUpperCase(),
-                fecha: document.getElementById('inv-fecha').value || null,
-                categoria: document.getElementById('inv-categoria').value.trim().toUpperCase(),
-                nombre: document.getElementById('inv-nombre').value.trim().toUpperCase(),
-                especificacion: document.getElementById('inv-especificacion').value.trim().toUpperCase(),
-                marca: document.getElementById('inv-marca').value.trim().toUpperCase(),
-                unidad: document.getElementById('inv-unidad').value.trim().toUpperCase(),
-                cantidad: parseFloat(document.getElementById('inv-cantidad').value) || 0,
-                ubicacion: document.getElementById('inv-ubicacion').value.trim().toUpperCase(),
-                verificacion: document.getElementById('inv-verificacion').value
-            };
+    const headers = tabla.querySelectorAll('th.th-filter');
+    
+    headers.forEach(th => {
+        if (!th.querySelector('.filter-icon')) {
+            const icon = document.createElement('i');
+            icon.className = 'fas fa-filter filter-icon';
+            icon.style.marginLeft = '5px';
+            icon.style.fontSize = '0.8em';
+            icon.style.cursor = 'pointer';
+            th.appendChild(icon);
+        }
 
-            if (!datos.codigo || !datos.nombre) {
-                alert("El Código y el Nombre son obligatorios.");
-                return;
-            }
+        th.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const colIndex = parseInt(th.getAttribute('data-columna'));
+            abrirPanelFiltroInventario(th, colIndex);
+        });
+    });
+}
 
-            // Deshabilitamos el botón temporalmente
-            btnGuardar.disabled = true;
-            const textoOriginal = btnGuardar.innerHTML;
-            btnGuardar.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+function abrirPanelFiltroInventario(thElement, colIndex) {
+    let panel = document.getElementById('panel-filtro-inventario');
+    if (panel) panel.remove();
 
-            try {
-                let respuesta;
-                
-                // Verificamos si Supabase está disponible
-                if (typeof supabaseClient === 'undefined') {
-                    throw new Error("supabaseClient no está definido. Revisa tu conexión a Supabase.");
-                }
+    panel = document.createElement('div');
+    panel.id = 'panel-filtro-inventario';
+    panel.className = 'filter-panel visible';
+    
+    const rect = thElement.getBoundingClientRect();
+    panel.style.position = 'absolute';
+    panel.style.top = `${rect.bottom + window.scrollY + 5}px`;
+    panel.style.left = `${rect.left + window.scrollX}px`;
+    
+    const colMap = ['N', 'codigo', 'fecha', 'categoria', 'nombre', 'especificacion', 'marca', 'unidad', 'cantidad', 'ubicacion', 'verificacion'];
+    const colName = colMap[colIndex];
+    const valoresUnicos = new Set();
+    
+    inventarioData.forEach(item => {
+        const val = String(item[colName] || '').toUpperCase();
+        if (val) valoresUnicos.add(val);
+    });
 
-                if (idExistente && idExistente.trim() !== '') {
-                    // Actualizar
-                    respuesta = await supabaseClient.from('inventario').update(datos).eq('id', idExistente);
-                } else {
-                    // Crear
-                    respuesta = await supabaseClient.from('inventario').insert([datos]);
-                }
+    const valoresOrdenados = Array.from(valoresUnicos).sort();
+    
+    let htmlPanel = `
+        <div class="filter-panel-header">
+            <input type="text" class="filter-panel-search" placeholder="Buscar..." id="filtro-inv-buscar">
+            <button class="btn-close-filter" id="filtro-inv-cerrar"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="filter-panel-list" id="filtro-inv-lista">
+    `;
+    
+    valoresOrdenados.forEach(val => {
+        const checked = filtroInventarioActivo.columna === colIndex && filtroInventarioActivo.valor === val ? 'checked' : '';
+        htmlPanel += `
+            <div class="filter-panel-item">
+                <input type="checkbox" value="${val}" ${checked}>
+                <span>${val}</span>
+            </div>
+        `;
+    });
+    
+    if (valoresOrdenados.length === 0) htmlPanel += `<div class="filter-panel-item vacio">Sin datos</div>`;
+    
+    htmlPanel += `
+        </div>
+        <div class="filter-panel-actions">
+            <button class="btn-filter-clear" id="filtro-inv-limpiar">Limpiar</button>
+            <button class="btn-filter-apply" id="filtro-inv-aplicar">Aplicar</button>
+        </div>
+    `;
+    
+    panel.innerHTML = htmlPanel;
+    document.body.appendChild(panel);
 
-                // Si hay error, lo lanzamos para que caiga en el catch
-                if (respuesta.error) throw respuesta.error;
+    document.getElementById('filtro-inv-cerrar').addEventListener('click', () => panel.remove());
+    
+    document.getElementById('filtro-inv-buscar').addEventListener('input', (e) => {
+        const busqueda = e.target.value.toUpperCase();
+        const items = document.querySelectorAll('#filtro-inv-lista .filter-panel-item');
+        items.forEach(item => {
+            item.style.display = item.textContent.toUpperCase().includes(busqueda) ? 'flex' : 'none';
+        });
+    });
 
-                // Éxito
-                if (typeof showToast === 'function') showToast('Guardado correctamente');
-                
-                document.getElementById('modal-inventario').classList.remove('visible');
-                document.getElementById('inv-id').value = ''; 
-                document.getElementById('form-inventario').reset();
-                
-                // Recargar la tabla
-                if (typeof cargarInventario === 'function') {
-                    await cargarInventario();
-                } else if (typeof cargarInventarioDesdeSupabase === 'function') {
-                    await cargarInventarioDesdeSupabase();
-                } else {
-                    location.reload(); // Si no encuentra la función, recarga la página
-                }
+    document.getElementById('filtro-inv-limpiar').addEventListener('click', () => {
+        filtroInventarioActivo = { columna: null, valor: null };
+        renderInventario();
+        panel.remove();
+    });
 
-            } catch (error) {
-                console.error("Error al guardar:", error);
-                alert("❌ Error al guardar:\n" + error.message);
-            } finally {
-                // Restauramos el botón
-                btnGuardar.disabled = false;
-                btnGuardar.innerHTML = textoOriginal;
+    document.getElementById('filtro-inv-aplicar').addEventListener('click', () => {
+        const seleccionados = panel.querySelectorAll('input[type="checkbox"]:checked');
+        if (seleccionados.length === 1) {
+            filtroInventarioActivo = { columna: colIndex, valor: seleccionados[0].value };
+        } else {
+            filtroInventarioActivo = { columna: null, valor: null };
+        }
+        renderInventario();
+        panel.remove();
+    });
+    
+    setTimeout(() => {
+        document.addEventListener('click', function cerrarPanel(e) {
+            if (!panel.contains(e.target) && e.target !== thElement && !thElement.contains(e.target)) {
+                panel.remove();
+                document.removeEventListener('click', cerrarPanel);
             }
         });
-    } else {
-        console.warn("No se encontró el botón con id 'btn-guardar-inventario' en el HTML.");
-    }
-});
+    }, 100);
+}
 
   </script>
   <script src="app.js"></script>
