@@ -1217,6 +1217,7 @@
     z-index: 9999;
 }
     
+
   </style>
 </head>
 <body>
@@ -2567,8 +2568,8 @@
 
     <div class="form-row">
         <div class="form-group">
-            <label>Código <span class="required">*</span></label>
-            <input type="text" id="inv-codigo" required>
+            <label>Código</label>
+            <input type="text" id="inv-codigo" readonly placeholder="Se generará automáticamente">
         </div>
         <div class="form-group">
             <label>Fecha <span class="required">*</span></label>
@@ -3151,35 +3152,31 @@ const { data, error } = await supabaseClient.from('proveedores').select('*').ord
           construirFiltrosHeaders('transportes'); renderTransportes();
         } catch (error) { transportes = []; renderTransportes(); }
       }
-      async function cargarInfoDesdeSupabase() {
-        try {
-          let todosLosDatos = [];
-          let limite = 10000;
-          let desde = 0;
-          let hayMas = true;
+async function cargarInfoDesdeSupabase() {
+    try {
+        // Traemos TODOS los registros de una sola vez (límite alto para evitar cortes)
+        const { data, error } = await supabaseClient
+            .from(TABLA_INFO)
+            .select('*')
+            .order('id', { ascending: true })
+            .limit(5000); // Límite alto para que traiga todo
 
-          while (hayMas && desde < MAX_ROWS) {
-            const { data, error } = await supabaseClient.from(TABLA_INFO)
-              .select('*')
-              .order('id', { ascending: true })
-              .range(desde, desde + limite - 1);
-              
-            if (error) throw error;
-            
-            if (data && data.length > 0) {
-              todosLosDatos = todosLosDatos.concat(data);
-              desde += limite;
-              if (data.length < limite) hayMas = false;
-            } else {
-              hayMas = false;
-            }
-          }
+        if (error) throw error;
 
-          infoData = todosLosDatos;
-          construirListasDinamicas(); construirFiltrosHeaders('info'); renderInfo();
-          renderProveedores();
-        } catch (error) { infoData = []; renderInfo(); }
-      }
+        // Asignamos los datos a la variable global
+        infoData = data || [];
+
+        // Llamamos a las funciones que dibujan la tabla y los filtros
+        if (typeof construirListasDinamicas === 'function') construirListasDinamicas();
+        if (typeof construirFiltrosHeaders === 'function') construirFiltrosHeaders('info');
+        if (typeof renderInfo === 'function') renderInfo();
+
+    } catch (error) {
+        console.error("Error al cargar información:", error);
+        infoData = [];
+        if (typeof renderInfo === 'function') renderInfo();
+    }
+}
       async function cargarApusDesdeSupabase() {
         try {
           const { data, error } = await supabaseClient.from(TABLA_APUS).select('*').order('id', { ascending: true }).range(0, MAX_ROWS - 1);
@@ -4813,36 +4810,49 @@ trAdd.innerHTML = `<td colspan="14" style="text-align:left; padding-left:1rem;">
       function renderInfo() {
         const tbody = document.getElementById('tbody-info');
         tbody.innerHTML = '';
-        const lista = infoData.filter(item => {
-          for (const [col, set] of Object.entries(filtrosColumnasInfo)) {
-            if (!set || set.size === 0) continue;
-            let v = String(item[col] !== undefined && item[col] !== null ? item[col] : '').trim() || '(vacío)';
-            if (!set.has(v)) return false;
-          }
-          return true;
-        });
+        const lista = infoData;
+
         document.getElementById('count-info').textContent = lista.length;
         document.getElementById('empty-info').style.display = lista.length === 0 ? 'block' : 'none';
         const frag = document.createDocumentFragment();
         const indicesOriginales = lista.map(item => infoData.findIndex(x => x.id === item.id) + 1);
-        lista.forEach((item, idx) => {
-          const tr = document.createElement('tr');
-          tr.dataset.id = item.id;
-          const ed = filasEnEdicionInfo.has(String(item.id));
-          const ro = ed ? '' : 'readonly';
-          const cls = ed ? ' class="editable-active"' : '';
-          tr.innerHTML = `
-            <td class="checkbox-cell"><input type="checkbox" class="row-check-info" data-id="${item.id}" ${seleccionadosInfo.has(item.id) ? 'checked' : ''}></td>
+    lista.forEach((item, idx) => {
+        const tr = document.createElement('tr');
+        tr.dataset.id = item.id;
+        const ed = filasEnEdicionInfo.has(String(item.id));
+        const ro = ed ? '' : 'readonly';
+        const cls = ed ? ' class="editable-active"' : '';
+        
+        // 👇 AQUÍ EMPIEZA EL REEMPLAZO DEL INNERHTML 👇
+        tr.innerHTML = `
+            <td class="checkbox-cell"><input type="checkbox" class="row-check-info" data-id="${item.id}"></td>
             <td class="col-n"><strong>${indicesOriginales[idx]}</strong></td>
+            
             <td><input type="text" data-field="categoria" value="${escapeHtml(item.categoria || '')}" ${ro}${cls}></td>
             <td><input type="text" data-field="uso" value="${escapeHtml(item.uso || '')}" ${ro}${cls}></td>
             <td><input type="text" data-field="skp" value="${escapeHtml(item.skp || '')}" ${ro}${cls}></td>
             <td><input type="text" data-field="unidad" value="${escapeHtml(item.unidad || '')}" ${ro}${cls}></td>
             <td><input type="text" data-field="lugar" value="${escapeHtml(item.lugar || '')}" ${ro}${cls}></td>
+            
+            <!-- MARCA -->
             <td><input type="text" data-col-info="marca" value="${escapeHtml(item.marca || '')}" readonly></td>
-            <td><div class="acciones-wrapper">${ed ? '' : '<button type="button" class="action-btn edit btn-edit-info" data-id="' + item.id + '"><i class="fas fa-edit"></i></button>'}<button type="button" class="btn-remove-row-info" data-id="${item.id}"><i class="fas fa-trash-alt"></i></button></div></td>`;
-          frag.appendChild(tr);
-        });
+            
+            <!-- ACCIONES (LOS BOTONES) -->
+            <td>
+                <div class="acciones-wrapper">
+                    <button type="button" class="action-btn edit" onclick="editarInformacion('${item.id}')">
+                        <i class="fas fa-pen"></i>
+                    </button>
+                    <button type="button" class="action-btn delete" onclick="eliminarInformacion('${item.id}')">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </td>
+        `;
+        // 👆 FIN DEL REEMPLAZO 👆
+        
+        frag.appendChild(tr);
+    });
         tbody.appendChild(frag);
         tbody.querySelectorAll('input[data-field]').forEach(input => {
           input.addEventListener('input', function() {
@@ -7720,14 +7730,16 @@ async function cargarInventarioDesdeSupabase() {
                     <td>${item.ubicacion || ''}</td>
                     <td>${item.verificacion || ''}</td>
                     <td>
-                        <button class="action-btn edit" onclick="editarInventario('${item.id}')">
-                            <i class="fas fa-pen"></i>
-                        </button>
-                                <!-- BOTÓN ELIMINAR NUEVO -->
-<button class="action-btn delete btn-borrar-inv" data-id="${item.id}">
-    <i class="fas fa-trash"></i>
-</button>
-                    </td>
+<td>
+            <div class="acciones-wrapper">
+                <button class="btn-edit-mini" onclick="editarInformacion('${item.id}')">
+                    <i class="fas fa-pen"></i>
+                </button>
+                <button class="btn-delete-mini" onclick="eliminarInformacion('${item.id}')">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+        </td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -8361,17 +8373,41 @@ async function guardarItemInventario() {
     }
 
     const idExistente = document.getElementById('inv-id').value;
-    const codigoInput = document.getElementById('inv-codigo').value.trim().toUpperCase();
+    let codigoInput = document.getElementById('inv-codigo').value.trim().toUpperCase();
+
+    // 👇 AQUÍ GENERAMOS EL CÓDIGO AUTOMÁTICO 👇
+    // Si es un ítem nuevo (no tiene ID) o el código está vacío, generamos el consecutivo
+    if (!idExistente || idExistente.trim() === '' || !codigoInput) {
+        let maxNumero = 0;
+        
+        // Buscamos en todos los ítems el número más alto que empiece con 'H'
+        inventarioData.forEach(item => {
+            if (item.codigo && item.codigo.startsWith('H')) {
+                // Extraemos los números (ej: de "H00008" sacamos "00008" -> 8)
+                let num = parseInt(item.codigo.replace(/\D/g, ''), 10);
+                if (!isNaN(num) && num > maxNumero) {
+                    maxNumero = num;
+                }
+            }
+        });
+
+        // Sumamos 1 y lo formateamos con 5 ceros a la izquierda
+        let siguienteNumero = maxNumero + 1;
+        codigoInput = 'H' + String(siguienteNumero).padStart(5, '0');
+        
+        // Lo ponemos visualmente en el campo
+        document.getElementById('inv-codigo').value = codigoInput;
+    }
 
     if (!codigoInput) {
-        alert("El Código es obligatorio.");
+        alert("Error al generar el código.");
         return;
     }
 
-    // VALIDACIÓN: Código único
+    // VALIDACIÓN: Código único (por si acaso se edita manual)
     const existeCodigo = inventarioData.find(i => i.codigo === codigoInput && i.id != idExistente);
     if (existeCodigo) {
-        alert("⚠️ Ese Código ya existe. Usa uno diferente.");
+        alert("⚠️ Ese Código ya existe. Intenta de nuevo.");
         return;
     }
 
@@ -8396,10 +8432,10 @@ async function guardarItemInventario() {
     try {
         let respuesta;
         if (idExistente && idExistente.trim() !== '') {
-            // ACTUALIZAR
+            // ACTUALIZAR (No cambia el código, solo los demás datos)
             respuesta = await supabaseClient.from('inventario').update(datos).eq('id', idExistente);
         } else {
-            // INSERTAR
+            // INSERTAR NUEVO
             respuesta = await supabaseClient.from('inventario').insert([datos]);
         }
 
@@ -8470,12 +8506,18 @@ document.addEventListener('DOMContentLoaded', () => {
         btnAddInv.onclick = () => {
             document.getElementById('form-inventario').reset();
             document.getElementById('inv-id').value = ''; 
+            document.getElementById('inv-codigo').value = ''; // Limpiamos el código
+            
             const hoy = new Date();
             hoy.setMinutes(hoy.getMinutes() - hoy.getTimezoneOffset());
             document.getElementById('inv-fecha').value = hoy.toISOString().split('T')[0];
+            
             document.getElementById('modal-inventario-titulo').textContent = 'Nuevo Ítem de Inventario';
             document.getElementById('modal-inventario').classList.add('visible');
-            if (typeof cargarOpcionesDesdeInformacion === 'function') cargarOpcionesDesdeInformacion();
+            
+            if (typeof cargarOpcionesDesdeInformacion === 'function') {
+                cargarOpcionesDesdeInformacion();
+            }
         };
     }
 
